@@ -1,0 +1,23 @@
+node_modules/
+.next/
+out/
+dist/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+coverage/
+
+# Machine-specific tools, troubleshooting output, and deployment settings
+.local-tools/
+.vscode/
+.openai/
+*.log
+*.pem
+*.key
+*.pfx
+*.p12
+*.db
+*.sqlite*
+*.zip
+*.sql.gz

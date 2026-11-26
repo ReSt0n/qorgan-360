@@ -1,0 +1,57 @@
+x-project: &project
+  build:
+    context: .
+    target: project
+  environment:
+    DATABASE_URL: postgresql://qorgan:qorgan_local@postgres:5432/qorgan
+    REDIS_URL: redis://redis:6379
+    JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+    DEMO_PASSWORD: ${DEMO_PASSWORD:?Set DEMO_PASSWORD in .env}
+    WEB_ORIGIN: http://localhost:3000
+    API_HOST: 0.0.0.0
+
+services:
+  redis:
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  setup:
+    <<: *project
+    command: ["sh", "-c", "pnpm db:migrate && pnpm db:seed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *project
+    command: ["node", "--import", "tsx", "apps/api/src/main.ts"]
+    ports: ["127.0.0.1:3001:3001"]
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/v1/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+
+  worker:
+    <<: *project
+    command: ["node", "--import", "tsx", "apps/api/src/worker.ts"]
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      target: web
+    ports: ["127.0.0.1:3000:80"]
+    depends_on:
+      api:
+        condition: service_healthy

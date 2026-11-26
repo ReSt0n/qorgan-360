@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+model User {
+  id String @id
+  name String
+  email String @unique
+  passwordHash String
+  role String
+  recentDevice Boolean @default(false)
+  accounts Account[]
+}
+model Account {
+  id String @id
+  ownerId String
+  owner User @relation(fields:[ownerId],references:[id])
+  name String
+  balance BigInt
+  typicalAmount BigInt @default(10000000)
+  risky Boolean @default(false)
+  chain Boolean @default(false)
+  @@index([ownerId])
+}
+model Transfer {
+  id String @id @default(uuid())
+  senderId String
+  recipientId String
+  ownerId String
+  amount BigInt
+  status String
+  score Int
+  signals Json
+  features Json
+  ruleVersion String
+  assessedAt DateTime @default(now())
+  assessmentRevision Int @default(1)
+  createdAt DateTime @default(now())
+  case FraudCase?
+  @@index([ownerId,createdAt])
+  @@index([status,createdAt])
+  @@index([recipientId])
+}
+model LedgerEntry {
+  id String @id @default(uuid())
+  transferId String
+  accountId String
+  amount BigInt
+  createdAt DateTime @default(now())
+  @@unique([transferId,accountId])
+  @@index([accountId,createdAt])
+}
+model FraudCase {
+  id String @id @default(uuid())
+  transferId String @unique
+  transfer Transfer @relation(fields:[transferId],references:[id])
+  status String @default("OPEN")
+  createdAt DateTime @default(now())
+  decisions CaseDecision[]
+  @@index([status,createdAt])
+}
+model CaseDecision {
+  id String @id @default(uuid())
+  caseId String
+  case FraudCase @relation(fields:[caseId],references:[id])
+  actorId String
+  decision String
+  reason String
+  createdAt DateTime @default(now())
+}
+model AuditEvent {
+  id String @id @default(uuid())
+  actorId String
+  action String
+  entityId String
+  details Json
+  createdAt DateTime @default(now())
+  @@index([entityId,createdAt])
+}
+model RequestDedup {
+  key String @id
+  hash String
+  result Json
+  createdAt DateTime @default(now())
+}
+model OutboxEvent {
+  id String @id @default(uuid())
+  payload Json
+  delivered Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@index([delivered,createdAt])
+}
+model Notification {
+  id String @id
+  ownerId String
+  payload Json
+  createdAt DateTime @default(now())
+}
+model SimulationRun {
+  id String @id @default(uuid())
+  actorId String
+  result Json
+  createdAt DateTime @default(now())
+}
+model RiskAssessment {
+  id String @id @default(uuid())
+  transferId String
+  score Int
+  signals Json
+  features Json
+  ruleVersion String
+  createdAt DateTime @default(now())
+  @@index([transferId,createdAt])
+}
